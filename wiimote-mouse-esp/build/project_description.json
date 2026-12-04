@@ -1,7 +1,7 @@
 {
     "version":            "1.3",
     "project_name":       "bluepad32_esp32_example_app",
-    "project_version":    "3f1f21c",
+    "project_version":    "404efa0-dirty",
     "project_path":       "C:/Users/Josh Fernandez/Documents/MTU/Classes/Y3-S1/EE3174/final-proj/wiimote-mouse/wiimote-mouse-esp",
     "idf_path":           "C:/esp/v6.0.1/esp-idf",
     "build_dir":          "C:/Users/Josh Fernandez/Documents/MTU/Classes/Y3-S1/EE3174/final-proj/wiimote-mouse/wiimote-mouse-esp/build",
