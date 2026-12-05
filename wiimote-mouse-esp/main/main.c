@@ -11,6 +11,7 @@
 #include <uni.h>
 
 #include "sdkconfig.h"
+#include "main.h"
 
 // Sanity check
 #ifndef CONFIG_BLUEPAD32_PLATFORM_CUSTOM
@@ -20,7 +21,15 @@
 // Defined in my_platform.c
 struct uni_platform* get_my_platform(void);
 
+QueueHandle_t gyro_q;
+
 int app_main(void) {
+
+    gyro_q = xQueueCreate(5, sizeof(cont_gyro_data));
+
+    // assume bluepad is on core 0
+    xTaskCreatePinnedToCore(uart_tx_task, "gyro_uart_tx", 4096, NULL, 5, NULL, 1);
+    
     // If you enable HCI Dump better to disable "Bluepad32 USB Console" from "idf.py menuconfig".
     // hci_dump_init(hci_dump_embedded_stdout_get_instance());
 
@@ -44,4 +53,17 @@ int app_main(void) {
     btstack_run_loop_execute();
 
     return 0;
+}
+
+void uart_tx_task()
+{
+    while(1)
+    {
+        cont_gyro_data gyro_data;
+        
+        if(xQueueReceive(gyro_q, &gyro_data, portMAX_DELAY) == pdPASS)
+        {
+            logi("gy: %.2f, gz: %.2f\n", gyro_data.gy, gyro_data.gz);
+        }
+    }
 }
