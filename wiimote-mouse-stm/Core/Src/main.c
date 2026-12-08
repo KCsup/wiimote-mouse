@@ -32,7 +32,10 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-
+#define RX_BUF_SIZE 256
+static uint8_t rx_buf[RX_BUF_SIZE];
+static volatile uint16_t rx_head = 0;
+static uint16_t rx_tail = 0;
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -43,6 +46,7 @@
 /* Private variables ---------------------------------------------------------*/
 UART_HandleTypeDef huart4;
 UART_HandleTypeDef huart2;
+DMA_HandleTypeDef hdma_uart4_rx;
 
 /* USER CODE BEGIN PV */
 
@@ -51,6 +55,7 @@ UART_HandleTypeDef huart2;
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
+static void MX_DMA_Init(void);
 static void MX_USART2_UART_Init(void);
 static void MX_UART4_Init(void);
 /* USER CODE BEGIN PFP */
@@ -61,6 +66,14 @@ static void MX_UART4_Init(void);
 /* USER CODE BEGIN 0 */
 int8_t hid_buff[4] = {0};
 extern USBD_HandleTypeDef hUsbDeviceFS;
+
+// DMA callback for updating circular buffer properties
+void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
+  {
+      if (huart->Instance == UART4) {
+          rx_head = Size % RX_BUF_SIZE;
+      }
+  }
 /* USER CODE END 0 */
 
 /**
@@ -92,23 +105,36 @@ int main(void)
 
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
+  MX_DMA_Init();
   MX_USART2_UART_Init();
   MX_UART4_Init();
   MX_USB_DEVICE_Init();
   /* USER CODE BEGIN 2 */
-
+  HAL_UARTEx_ReceiveToIdle_DMA(&huart4, rx_buf, RX_BUF_SIZE);
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
-  hid_buff[1] = 20;
   while (1)
   {
     /* USER CODE END WHILE */
+	  if(rx_head == rx_tail || (rx_tail + 2 * sizeof(float)) % RX_BUF_SIZE > rx_head) continue;
+
+	  float gy, gz;
+
+	  memcpy(&gy, &rx_buf[rx_tail], sizeof(float));
+	  rx_tail = (rx_tail + sizeof(float)) % RX_BUF_SIZE;
+
+	  memcpy(&gz, &rx_buf[rx_tail], sizeof(float));
+	  rx_tail = (rx_tail + sizeof(float)) % RX_BUF_SIZE;
+
+	  hid_buff[1] = gy * 10;
+	  hid_buff[2] = gz * 10;
 
     /* USER CODE BEGIN 3 */
 	  USBD_HID_SendReport(&hUsbDeviceFS, (uint8_t*) hid_buff, sizeof(hid_buff));
-	  HAL_Delay(10);
+
+	  // HAL_Delay(10);
   }
   /* USER CODE END 3 */
 }
@@ -175,7 +201,7 @@ static void MX_UART4_Init(void)
   huart4.Init.WordLength = UART_WORDLENGTH_8B;
   huart4.Init.StopBits = UART_STOPBITS_1;
   huart4.Init.Parity = UART_PARITY_NONE;
-  huart4.Init.Mode = UART_MODE_TX_RX;
+  huart4.Init.Mode = UART_MODE_RX;
   huart4.Init.HwFlowCtl = UART_HWCONTROL_NONE;
   huart4.Init.OverSampling = UART_OVERSAMPLING_16;
   if (HAL_UART_Init(&huart4) != HAL_OK)
@@ -218,6 +244,22 @@ static void MX_USART2_UART_Init(void)
   /* USER CODE BEGIN USART2_Init 2 */
 
   /* USER CODE END USART2_Init 2 */
+
+}
+
+/**
+  * Enable DMA controller clock
+  */
+static void MX_DMA_Init(void)
+{
+
+  /* DMA controller clock enable */
+  __HAL_RCC_DMA2_CLK_ENABLE();
+
+  /* DMA interrupt init */
+  /* DMA2_Channel3_IRQn interrupt configuration */
+  HAL_NVIC_SetPriority(DMA2_Channel3_IRQn, 0, 0);
+  HAL_NVIC_EnableIRQ(DMA2_Channel3_IRQn);
 
 }
 

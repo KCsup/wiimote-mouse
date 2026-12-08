@@ -122,7 +122,7 @@ static void my_platform_on_controller_data(uni_hid_device_t* d, uni_controller_t
 
             // logi("ax: %.2f, ay: %.2f, az: %.2f\n", gp->gyro[0], gp->gyro[1], gp->gyro[2]);
             cont_gyro_data gyro_data = {  gp->gyro[1], gp->gyro[2] };
-            xQueueSend(gyro_q, &gyro_data, 0);
+            xQueueOverwrite(gyro_q, &gyro_data);
 
             // Debugging
             // Axis ry: control rumble
