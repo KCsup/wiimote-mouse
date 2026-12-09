@@ -72,9 +72,18 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
   {
       if (huart->Instance == UART4) {
           rx_head = Size % RX_BUF_SIZE;
-          HAL_GPIO_TogglePin(LD2_GPIO_Port, LD2_Pin);
+          // HAL_GPIO_TogglePin(LD2_GPIO_Port, LD2_Pin);
       }
   }
+
+// error handler to resume callback on dropped comms
+void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
+{
+    if (huart->Instance == UART4) {
+        rx_head = rx_tail = 0;
+        HAL_UARTEx_ReceiveToIdle_DMA(&huart4, rx_buf, RX_BUF_SIZE);
+    }
+}
 /* USER CODE END 0 */
 
 /**
@@ -129,7 +138,7 @@ int main(void)
 	  memcpy(&gz, &rx_buf[rx_tail], sizeof(float));
 	  rx_tail = (rx_tail + sizeof(float)) % RX_BUF_SIZE;
 
-	  hid_buff[1] = gy * 10;
+	  hid_buff[1] = gy * -10; // fix flipped side to side movement
 	  hid_buff[2] = gz * 10;
 
     /* USER CODE BEGIN 3 */
