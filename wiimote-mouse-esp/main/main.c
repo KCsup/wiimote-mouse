@@ -79,7 +79,7 @@ void uart_tx_task()
 {
     while(1)
     {
-        vTaskDelay(pdMS_TO_TICKS(20)); // 20 ms max
+        vTaskDelay(pdMS_TO_TICKS(5)); // 5 ms max
         cont_gyro_data gyro_data;
         
         if(xQueueReceive(gyro_q, &gyro_data, portMAX_DELAY) == pdPASS)

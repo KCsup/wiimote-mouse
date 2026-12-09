@@ -32,10 +32,21 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-#define RX_BUF_SIZE 256
-static uint8_t rx_buf[RX_BUF_SIZE];
-static volatile uint16_t rx_head = 0;
-static uint16_t rx_tail = 0;
+typedef struct {
+    float gy;
+    float gz;
+    uint8_t left_press; // L
+    uint8_t right_press; // ZL
+    uint8_t middle_press; // left stick pressed, to reset position
+    // have receiver track simulated distances, allowing for max
+    // or min tracking for rumble
+    int simulated_distance;
+} cont_gyro_data;
+
+static cont_gyro_data rx_data;
+static cont_gyro_data staged;
+static volatile uint8_t packet_ready = 0;
+
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -64,25 +75,32 @@ static void MX_UART4_Init(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-int8_t hid_buff[4] = {0};
+
 extern USBD_HandleTypeDef hUsbDeviceFS;
+
+static void rx_start(void)
+{
+	HAL_UARTEx_ReceiveToIdle_DMA(&huart4, (uint8_t*) &rx_data, sizeof(cont_gyro_data));
+	__HAL_DMA_DISABLE_IT(huart4.hdmarx, DMA_IT_HT);
+}
 
 // DMA callback for updating circular buffer properties
 void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
   {
-      if (huart->Instance == UART4) {
-          rx_head = Size % RX_BUF_SIZE;
-          // HAL_GPIO_TogglePin(LD2_GPIO_Port, LD2_Pin);
-      }
+	if (huart->Instance != UART4) return;
+	if(Size == sizeof(cont_gyro_data))
+	{
+		staged = rx_data;
+		packet_ready = 1;
+	}
+
+	rx_start();
   }
 
 // error handler to resume callback on dropped comms
 void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
 {
-    if (huart->Instance == UART4) {
-        rx_head = rx_tail = 0;
-        HAL_UARTEx_ReceiveToIdle_DMA(&huart4, rx_buf, RX_BUF_SIZE);
-    }
+	if (huart->Instance == UART4) rx_start();
 }
 /* USER CODE END 0 */
 
@@ -99,7 +117,7 @@ int main(void)
 
   /* MCU Configuration--------------------------------------------------------*/
 
-  /* Reset of all peripherals, Initializes the Flash interface and the Systick. */
+  /* Reset of all peripherals, Initializes the Flash interface and the 	. */
   HAL_Init();
 
   /* USER CODE BEGIN Init */
@@ -120,31 +138,32 @@ int main(void)
   MX_UART4_Init();
   MX_USB_DEVICE_Init();
   /* USER CODE BEGIN 2 */
-  HAL_UARTEx_ReceiveToIdle_DMA(&huart4, rx_buf, RX_BUF_SIZE);
+  rx_start();
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
+	if(packet_ready)
+	{
+	  __disable_irq();
+	  cont_gyro_data packet = staged;
+	  packet_ready = 0;
+	  __enable_irq();
+
+	  int8_t hid_buff[4] = {0};
+
+	  hid_buff[1] = packet.gy * -10; // fix flipped side to side movement
+	  hid_buff[2] = packet.gz * 10;
+	  hid_buff[0] |= packet.left_press | (packet.right_press << 1) | (packet.middle_press << 2);
+
+	  /* USER CODE BEGIN 3 */
+	  USBD_HID_SendReport(&hUsbDeviceFS, (uint8_t*) hid_buff, sizeof(hid_buff));
+	}
     /* USER CODE END WHILE */
-	  if(rx_head == rx_tail || (rx_tail + 2 * sizeof(float)) % RX_BUF_SIZE > rx_head) continue;
-
-	  float gy, gz;
-
-	  memcpy(&gy, &rx_buf[rx_tail], sizeof(float));
-	  rx_tail = (rx_tail + sizeof(float)) % RX_BUF_SIZE;
-
-	  memcpy(&gz, &rx_buf[rx_tail], sizeof(float));
-	  rx_tail = (rx_tail + sizeof(float)) % RX_BUF_SIZE;
-
-	  hid_buff[1] = gy * -10; // fix flipped side to side movement
-	  hid_buff[2] = gz * 10;
 
     /* USER CODE BEGIN 3 */
-	  USBD_HID_SendReport(&hUsbDeviceFS, (uint8_t*) hid_buff, sizeof(hid_buff));
-
-	  // HAL_Delay(10);
   }
   /* USER CODE END 3 */
 }

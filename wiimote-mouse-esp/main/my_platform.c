@@ -120,8 +120,25 @@ static void my_platform_on_controller_data(uni_hid_device_t* d, uni_controller_t
         case UNI_CONTROLLER_CLASS_GAMEPAD:
             gp = &ctl->gamepad;
 
+            int l_btn = (gp->buttons & BUTTON_TRIGGER_L) != 0;
+            int zl_btn = (gp->throttle > 100);
+            int stick_press = (gp->buttons & BUTTON_THUMB_L) != 0; // left stick press
+
+            // logi("l: %d, r: %d, stick: %d\n", l_btn, zl_btn, stick_press);
+            
             // logi("ax: %.2f, ay: %.2f, az: %.2f\n", gp->gyro[0], gp->gyro[1], gp->gyro[2]);
-            cont_gyro_data gyro_data = {  gp->gyro[1], gp->gyro[2] };
+            cont_gyro_data gyro_data = {
+                gp->gyro[1],
+                gp->gyro[2],
+                l_btn,
+                zl_btn,
+                stick_press,
+                0
+            };
+
+
+            
+            
             xQueueOverwrite(gyro_q, &gyro_data);
 
             // Debugging
