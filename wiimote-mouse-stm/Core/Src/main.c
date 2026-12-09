@@ -72,6 +72,7 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
   {
       if (huart->Instance == UART4) {
           rx_head = Size % RX_BUF_SIZE;
+          HAL_GPIO_TogglePin(LD2_GPIO_Port, LD2_Pin);
       }
   }
 /* USER CODE END 0 */
