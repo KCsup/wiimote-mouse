@@ -1,7 +1,7 @@
 ../Core/Src/main.c:81:13:rx_start	8	static
-../Core/Src/main.c:88:6:HAL_UARTEx_RxEventCallback	24	static
+../Core/Src/main.c:88:6:HAL_UARTEx_RxEventCallback	16	static
 ../Core/Src/main.c:101:6:HAL_UART_ErrorCallback	16	static
-../Core/Src/main.c:111:5:main	48	static,ignoring_inline_asm
+../Core/Src/main.c:111:5:main	40	static,ignoring_inline_asm
 ../Core/Src/main.c:187:6:SystemClock_Config	80	static
 ../Core/Src/main.c:230:13:MX_UART4_Init	8	static
 ../Core/Src/main.c:263:13:MX_USART2_UART_Init	8	static

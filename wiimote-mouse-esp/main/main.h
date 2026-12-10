@@ -12,7 +12,7 @@ typedef struct {
     uint8_t middle_press; // left stick pressed, to reset position
     // have receiver track simulated distances, allowing for max
     // or min tracking for rumble
-    int simulated_distance;
+    uint8_t simulated_distance;
 } cont_gyro_data;
 
 extern QueueHandle_t gyro_q;

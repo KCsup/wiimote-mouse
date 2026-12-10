@@ -8,6 +8,9 @@
 // for freertos queue
 #include "main.h"
 
+#define DISTANCE_MAX 10
+#define DISTANCE_MIN 1
+
 // Custom "instance"
 typedef struct my_platform_instance_s {
     uni_gamepad_seat_t gamepad_seat;  // which "seat" is being used
@@ -16,6 +19,9 @@ typedef struct my_platform_instance_s {
 // Declarations
 static void trigger_event_on_gamepad(uni_hid_device_t* d);
 static my_platform_instance_t* get_my_platform_instance(uni_hid_device_t* d);
+
+static volatile uint8_t distance = 5;
+
 
 //
 // Platform Overrides
@@ -81,6 +87,8 @@ static uni_error_t my_platform_on_device_discovered(bd_addr_t addr, const char* 
 
 static void my_platform_on_device_connected(uni_hid_device_t* d) {
     logi("custom: device connected: %p\n", d);
+
+    distance = 5;
 }
 
 static void my_platform_on_device_disconnected(uni_hid_device_t* d) {
@@ -122,7 +130,52 @@ static void my_platform_on_controller_data(uni_hid_device_t* d, uni_controller_t
 
             int l_btn = (gp->buttons & BUTTON_TRIGGER_L) != 0;
             int zl_btn = (gp->throttle > 100);
-            int stick_press = (gp->buttons & BUTTON_THUMB_L) != 0; // left stick press
+            int a_b_press = ((gp->buttons & 0x1) != 0) && ((gp->buttons & 0x8) != 0); // left + right dpad press
+
+            static int prev_up = 0;
+            static int prev_down = 0;
+
+            int up_press = (gp->buttons & 0x4) != 0;
+            int down_press = (gp->buttons & 0x2) != 0;
+
+            int up_edge = up_press && !prev_up;
+            int down_edge = down_press && !prev_down;
+
+            prev_up = up_press;
+            prev_down = down_press;
+
+
+            if(up_edge && !down_press)
+            {
+                // try to increase emulated distance
+
+                if(distance == DISTANCE_MAX)
+                {
+                    d->report_parser.play_dual_rumble(d, 0 /* delayed start ms */, 300 /* duration ms */,
+                                                      0 /* weak magnitude */, 255 /* strong magnitude */);
+                }
+                else
+                {
+                    distance++;
+                    d->report_parser.play_dual_rumble(d, 0 /* delayed start ms */, 100 /* duration ms */,
+                                                      50 /* weak magnitude */, 0 /* strong magnitude */);
+                }
+            }
+            else if(down_edge && !up_press)
+            {
+                
+                if(distance == DISTANCE_MIN)
+                {
+                    d->report_parser.play_dual_rumble(d, 0 /* delayed start ms */, 300 /* duration ms */,
+                                                      0 /* weak magnitude */, 255 /* strong magnitude */);
+                }
+                else
+                {
+                    distance--;
+                    d->report_parser.play_dual_rumble(d, 0 /* delayed start ms */, 100 /* duration ms */,
+                                                      50 /* weak magnitude */, 0 /* strong magnitude */);
+                }
+            }
 
             // logi("l: %d, r: %d, stick: %d\n", l_btn, zl_btn, stick_press);
             
@@ -132,9 +185,13 @@ static void my_platform_on_controller_data(uni_hid_device_t* d, uni_controller_t
                 gp->gyro[2],
                 l_btn,
                 zl_btn,
-                stick_press,
-                0
+                a_b_press,
+                distance
             };
+
+            // static uint16_t lb = 0xFFFF; static uint8_t ld = 0xFF, lm = 0xFF;
+            // lb = gp->buttons; ld = gp->dpad; lm = gp->misc_buttons;
+            // logi("buttons=0x%04x dpad=0x%02x misc=0x%02x\n", lb, ld, lm);
 
 
             

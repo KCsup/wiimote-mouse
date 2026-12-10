@@ -40,7 +40,7 @@ typedef struct {
     uint8_t middle_press; // left stick pressed, to reset position
     // have receiver track simulated distances, allowing for max
     // or min tracking for rumble
-    int simulated_distance;
+    uint8_t simulated_distance;
 } cont_gyro_data;
 
 static cont_gyro_data rx_data;
@@ -154,14 +154,14 @@ int main(void)
 	  last_packet = HAL_GetTick();
 
 	  __disable_irq();
-	  cont_gyro_data packet = staged;
+	  volatile cont_gyro_data packet = staged;
 	  packet_ready = 0;
 	  __enable_irq();
 
 	  int8_t hid_buff[4] = {0};
 
-	  hid_buff[1] = packet.gy * -10; // fix flipped side to side movement
-	  hid_buff[2] = packet.gz * 10;
+	  hid_buff[1] = packet.gy * -1 * ((int) packet.simulated_distance); // fix flipped side to side movement
+	  hid_buff[2] = packet.gz * ((int) packet.simulated_distance);
 	  hid_buff[0] |= packet.left_press | (packet.right_press << 1) | (packet.middle_press << 2);
 
 	  /* USER CODE BEGIN 3 */
