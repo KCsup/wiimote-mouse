@@ -143,10 +143,16 @@ int main(void)
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
+  uint8_t connected = 0;
+  uint32_t last_packet = 0;
   while (1)
   {
 	if(packet_ready)
 	{
+	  if(!connected) connected = 1;
+
+	  last_packet = HAL_GetTick();
+
 	  __disable_irq();
 	  cont_gyro_data packet = staged;
 	  packet_ready = 0;
@@ -161,6 +167,12 @@ int main(void)
 	  /* USER CODE BEGIN 3 */
 	  USBD_HID_SendReport(&hUsbDeviceFS, (uint8_t*) hid_buff, sizeof(hid_buff));
 	}
+	else if(connected && HAL_GetTick() - last_packet > 3000)
+	{
+		connected = 0;
+	}
+
+	HAL_GPIO_WritePin(GPIOA, GPIO_PIN_5, connected);
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
